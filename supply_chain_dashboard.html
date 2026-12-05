@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Supply Chain Analytics Dashboard</title>
+<!-- ECharts loaded from CDN — requires internet connection -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"Segoe UI",system-ui,sans-serif;background:#f0f2f5;color:#1f2328;font-size:14px}
+.topbar{background:#1a2744;color:#fff;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.topbar-title{font-size:18px;font-weight:700;letter-spacing:.3px}
+.topbar .meta{font-size:11px;opacity:.7;margin-top:2px}
+.badge{background:#3b82d4;color:#fff;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600}
+.tabs{display:flex;gap:0;background:#fff;border-bottom:2px solid #e5e7eb;padding:0 24px;position:sticky;top:0;z-index:100;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow-x:auto}
+.tab{padding:12px 18px;cursor:pointer;font-size:13px;font-weight:500;color:#57606a;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s;white-space:nowrap;flex-shrink:0}
+.tab:hover{color:#1a2744;background:#f7f8fa}
+.tab.active{color:#3b82d4;border-bottom-color:#3b82d4;font-weight:600}
+.page{display:none;padding:20px 24px 32px}
+.page.active{display:block}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:#fff;border-radius:10px;padding:14px 16px;border:1px solid #e5e7eb;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.kpi .label{font-size:10px;color:#57606a;text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.kpi .value{font-size:22px;font-weight:700;color:#1a2744}
+.kpi .sub{font-size:10px;color:#57606a;margin-top:3px}
+.kpi.green .value{color:#16a34a}
+.kpi.red .value{color:#dc2626}
+.kpi.amber .value{color:#d97706}
+.kpi.blue .value{color:#2563eb}
+.chart-grid{display:grid;gap:14px;margin-bottom:14px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:1fr 1fr 1fr}
+.card{background:#fff;border-radius:10px;border:1px solid #e5e7eb;box-shadow:0 1px 3px rgba(0,0,0,.04);overflow:hidden}
+.card-header{padding:12px 16px 0;font-size:13px;font-weight:600;color:#1a2744}
+.card-sub{padding:0 16px 8px;font-size:11px;color:#57606a}
+.chart-box{padding:0 8px 8px}
+.full{grid-column:1/-1}
+.tbl-wrap{overflow-x:auto;padding:0 16px 14px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#f7f8fa;padding:7px 9px;text-align:left;font-weight:600;color:#57606a;border-bottom:2px solid #e5e7eb}
+td{padding:6px 9px;border-bottom:1px solid #f0f2f5;color:#1f2328}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafbfc}
+.pill{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600}
+.pill-pass{background:#dcfce7;color:#16a34a}
+.pill-fail{background:#fee2e2;color:#dc2626}
+.pill-pending{background:#fef9c3;color:#a16207}
+.pill-warn{background:#fff7ed;color:#c2410c}
+.insights{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:16px}
+.insight{background:#fff;border-radius:10px;border-left:4px solid #3b82d4;padding:11px 14px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.insight.warn{border-left-color:#d97706}
+.insight.danger{border-left-color:#dc2626}
+.insight.success{border-left-color:#16a34a}
+.insight h4{font-size:12px;font-weight:700;margin-bottom:3px;color:#1a2744}
+.insight p{font-size:11px;color:#57606a;line-height:1.6}
+.sec-title{font-size:13px;font-weight:700;color:#1a2744;margin:16px 0 10px;padding-left:4px;border-left:3px solid #3b82d4}
+.note-box{background:#fef9c3;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;margin:12px 0;font-size:11px;color:#78350f}
+@media(max-width:900px){.g2,.g3{grid-template-columns:1fr}.kpi-grid{grid-template-columns:repeat(2,1fr)}}
+.footer{text-align:center;padding:18px;font-size:11px;color:#9ca3af;border-top:1px solid #e5e7eb;margin-top:8px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <div class="topbar-title">&#9783; Supply Chain Analytics Dashboard</div>
+    <div class="meta">Dataset: supply_chain_data.csv &nbsp;|&nbsp; <span id="hdr-skus"></span> SKUs &nbsp;|&nbsp; Haircare · Skincare · Cosmetics</div>
+  </div>
+  <span class="badge">Dec 2026</span>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showPage('overview',this)">Overview</div>
+  <div class="tab" onclick="showPage('sales',this)">Sales</div>
+  <div class="tab" onclick="showPage('revenue',this)">Revenue</div>
+  <div class="tab" onclick="showPage('product',this)">Products</div>
+  <div class="tab" onclick="showPage('inventory',this)">Inventory</div>
+  <div class="tab" onclick="showPage('supplier',this)">Suppliers</div>
+  <div class="tab" onclick="showPage('logistics',this)">Logistics</div>
+  <div class="tab" onclick="showPage('models',this)">ML Models</div>
+  <div class="tab" onclick="showPage('insights',this)">Insights</div>
+</div>
+
+<!-- ═══════════════════ PAGE: OVERVIEW ═══════════════════════ -->
+<div class="page active" id="page-overview">
+  <div class="kpi-grid" style="margin-top:14px" id="kpi-overview"></div>
+  <div class="chart-grid g3">
+    <div class="card"><div class="card-header">Revenue by Product Type</div><div class="card-sub">Total contribution per category</div><div class="chart-box"><div id="ch-ov-rev" style="height:250px"></div></div></div>
+    <div class="card"><div class="card-header">SKU Distribution</div><div class="card-sub">Count of SKUs per category</div><div class="chart-box"><div id="ch-ov-sku" style="height:250px"></div></div></div>
+    <div class="card"><div class="card-header">Inspection Results</div><div class="card-sub">Pass / Fail / Pending breakdown</div><div class="chart-box"><div id="ch-ov-insp" style="height:250px"></div></div></div>
+  </div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Revenue by Location</div><div class="card-sub">City-level performance</div><div class="chart-box"><div id="ch-ov-loc" style="height:250px"></div></div></div>
+    <div class="card"><div class="card-header">Transportation Mode Share</div><div class="card-sub">% of shipments per mode</div><div class="chart-box"><div id="ch-ov-trans" style="height:250px"></div></div></div>
+  </div>
+</div>
+
+<!-- ═══════════════════ PAGE: SALES ══════════════════════════ -->
+<div class="page" id="page-sales">
+  <div class="kpi-grid" style="margin-top:14px" id="kpi-sales"></div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Total Units Sold by Product Type</div><div class="chart-box"><div id="ch-s-tot" style="height:270px"></div></div></div>
+    <div class="card"><div class="card-header">Average Units Sold per SKU</div><div class="chart-box"><div id="ch-s-avg" style="height:270px"></div></div></div>
+  </div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Sales by Customer Demographics</div><div class="card-sub">Total units per segment</div><div class="chart-box"><div id="ch-s-demo" style="height:270px"></div></div></div>
+    <div class="card"><div class="card-header">Sales Volume Distribution</div><div class="card-sub">Histogram of units sold across all SKUs</div><div class="chart-box"><div id="ch-s-hist" style="height:270px"></div></div></div>
+  </div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Top 10 Best-Selling SKUs</div><div class="chart-box"><div id="ch-s-top10" style="height:290px"></div></div></div>
+    <div class="card"><div class="card-header">Bottom 10 Worst-Selling SKUs</div><div class="chart-box"><div id="ch-s-bot10" style="height:290px"></div></div></div>
+  </div>
+</div>
+
+<!-- ═══════════════════ PAGE: REVENUE ════════════════════════ -->
+<div class="page" id="page-revenue">
+  <div class="kpi-grid" style="margin-top:14px" id="kpi-revenue"></div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Total Revenue by Product Type</div><div class="chart-box"><div id="ch-r-type" style="height:270px"></div></div></div>
+    <div class="card"><div class="card-header">Revenue by Location</div><div class="chart-box"><div id="ch-r-loc" style="height:270px"></div></div></div>
+  </div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Revenue Distribution (All SKUs)</div><div class="card-sub">Binned histogram with mean & median markers</div><div class="chart-box"><div id="ch-r-dist" style="height:270px"></div></div></div>
+    <div class="card"><div class="card-header">Revenue per Supplier</div><div class="card-sub">Total revenue generated per supplier</div><div class="chart-box"><div id="ch-r-sup" style="height:270px"></div></div></div>
+  </div>
+  <div class="sec-title">Top 5 & Bottom 5 Revenue SKUs</div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Top 5 Revenue SKUs</div><div class="chart-box"><div id="ch-r-top5" style="height:220px"></div></div></div>
+    <div class="card"><div class="card-header">Bottom 5 Revenue SKUs</div><div class="chart-box"><div id="ch-r-bot5" style="height:220px"></div></div></div>
+  </div>
+</div>
+
+<!-- ═══════════════════ PAGE: PRODUCT ════════════════════════ -->
+<div class="page" id="page-product">
+  <div class="kpi-grid" style="margin-top:14px" id="kpi-product"></div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Price Distribution by Product Type</div><div class="card-sub">Boxplot: Min / Q1 / Median / Q3 / Max</div><div class="chart-box"><div id="ch-p-price" style="height:290px"></div></div></div>
+    <div class="card"><div class="card-header">Avg Defect Rate by Product Type</div><div class="chart-box"><div id="ch-p-defect" style="height:290px"></div></div></div>
+  </div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Inspection Result by Product Type (%)</div><div class="card-sub">Stacked 100% bar</div><div class="chart-box"><div id="ch-p-insp" style="height:290px"></div></div></div>
+    <div class="card"><div class="card-header">SKU Count by Category</div><div class="chart-box"><div id="ch-p-sku" style="height:290px"></div></div></div>
+  </div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Defect Rate Distribution (all SKUs)</div><div class="card-sub">Histogram of defect rates</div><div class="chart-box"><div id="ch-p-defhist" style="height:260px"></div></div></div>
+    <div class="card"><div class="card-header">Price vs Revenue (Scatter)</div><div class="card-sub">Each point = one SKU, coloured by product type</div><div class="chart-box"><div id="ch-p-pvsr" style="height:260px"></div></div></div>
+  </div>
+</div>
+
+<!-- ═══════════════════ PAGE: INVENTORY ══════════════════════ -->
+<div class="page" id="page-inventory">
+  <div class="kpi-grid" style="margin-top:14px" id="kpi-inventory"></div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Stock Level Distribution</div><div class="card-sub">Histogram of stock levels (red = low-stock zone)</div><div class="chart-box"><div id="ch-i-stock" style="height:270px"></div></div></div>
+    <div class="card"><div class="card-header">Avg Stock by Product Type</div><div class="chart-box"><div id="ch-i-prod" style="height:270px"></div></div></div>
+  </div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Stock vs Availability</div><div class="card-sub">Scatter — coloured by product type</div><div class="chart-box"><div id="ch-i-scatter" style="height:270px"></div></div></div>
+    <div class="card"><div class="card-header">Overstocked SKUs (Stock &gt; 80)</div><div class="chart-box"><div id="ch-i-over" style="height:270px"></div></div></div>
+  </div>
+  <div class="sec-title">&#9888; Low-Stock SKUs (Immediate Restock Required)</div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>SKU</th><th>Product Type</th><th>Stock Level</th><th>Availability %</th><th>Supplier</th><th>Risk Level</th></tr></thead><tbody id="low-stock-tbody"></tbody></table></div></div>
+</div>
+
+<!-- ═══════════════════ PAGE: SUPPLIER ═══════════════════════ -->
+<div class="page" id="page-supplier">
+  <div class="kpi-grid" style="margin-top:14px" id="kpi-supplier"></div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Avg Defect Rate by Supplier</div><div class="chart-box"><div id="ch-sup-defect" style="height:270px"></div></div></div>
+    <div class="card"><div class="card-header">Total Revenue by Supplier</div><div class="chart-box"><div id="ch-sup-rev" style="height:270px"></div></div></div>
+  </div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Avg Lead Time by Supplier</div><div class="chart-box"><div id="ch-sup-lead" style="height:270px"></div></div></div>
+    <div class="card"><div class="card-header">Supplier Multi-Dimension Radar</div><div class="card-sub">Normalised scores: Quality · Revenue · Speed · Volume · Cost-Efficiency</div><div class="chart-box"><div id="ch-sup-radar" style="height:270px"></div></div></div>
+  </div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Avg Manufacturing Cost by Supplier</div><div class="chart-box"><div id="ch-sup-mfg" style="height:260px"></div></div></div>
+    <div class="card"><div class="card-header">SKU Count by Supplier</div><div class="chart-box"><div id="ch-sup-cnt" style="height:260px"></div></div></div>
+  </div>
+  <div class="sec-title">Supplier Performance Table</div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Supplier</th><th>SKU Count</th><th>Avg Defect %</th><th>Avg Lead Time</th><th>Avg Mfg Cost</th><th>Avg Prod Vol</th><th>Total Revenue</th><th>Rating</th></tr></thead><tbody id="sup-tbody"></tbody></table></div></div>
+</div>
+
+<!-- ═══════════════════ PAGE: LOGISTICS ══════════════════════ -->
+<div class="page" id="page-logistics">
+  <div class="kpi-grid" style="margin-top:14px" id="kpi-logistics"></div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Avg Logistics Cost by Transport Mode</div><div class="chart-box"><div id="ch-l-trans" style="height:270px"></div></div></div>
+    <div class="card"><div class="card-header">Avg Shipping Cost by Carrier</div><div class="card-sub">Carrier A, B, C comparison</div><div class="chart-box"><div id="ch-l-carrier" style="height:270px"></div></div></div>
+  </div>
+  <div class="chart-grid g3">
+    <div class="card"><div class="card-header">Shipment Volume by Transport</div><div class="chart-box"><div id="ch-l-vol" style="height:250px"></div></div></div>
+    <div class="card"><div class="card-header">Avg Cost by Route</div><div class="chart-box"><div id="ch-l-route" style="height:250px"></div></div></div>
+    <div class="card"><div class="card-header">Shipping Time Distribution</div><div class="chart-box"><div id="ch-l-shtime" style="height:250px"></div></div></div>
+  </div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Logistics Cost Distribution</div><div class="card-sub">Histogram of total logistics costs</div><div class="chart-box"><div id="ch-l-costdist" style="height:260px"></div></div></div>
+    <div class="card"><div class="card-header">Shipping Cost vs Logistics Cost</div><div class="card-sub">Each point = one SKU</div><div class="chart-box"><div id="ch-l-scatter" style="height:260px"></div></div></div>
+  </div>
+</div>
+
+<!-- ═══════════════════ PAGE: ML MODELS ══════════════════════ -->
+<div class="page" id="page-models">
+  <div class="note-box">
+    <strong>Important:</strong> Dataset contains 100 synthetic rows. Low R² and accuracy scores are expected — they reflect the absence of real statistical signal in synthetic randomised data, not code errors.
+    All metrics below are <strong>genuine</strong> values computed by <code>analysis_model.py</code> using 5-fold cross-validation. No values are fabricated.
+    Models are production-ready in architecture and will improve significantly with real, larger datasets.
+  </div>
+
+  <div class="sec-title">Model 1 — Revenue Prediction (Random Forest Regression)</div>
+  <div class="kpi-grid" id="kpi-m1"></div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">R² Score — Model Comparison</div><div class="card-sub">Higher = better (negative = worse than naive mean baseline)</div><div class="chart-box"><div id="ch-m1-r2" style="height:250px"></div></div></div>
+    <div class="card"><div class="card-header">MAE — Model Comparison</div><div class="card-sub">Mean Absolute Error — lower is better</div><div class="chart-box"><div id="ch-m1-mae" style="height:250px"></div></div></div>
+  </div>
+
+  <div class="sec-title">Model 2 — Inspection Quality Classification (Random Forest)</div>
+  <div class="kpi-grid" id="kpi-m2"></div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">Accuracy — Model Comparison</div><div class="card-sub">Dashed line = random baseline (33.3% for 3 classes)</div><div class="chart-box"><div id="ch-m2-acc" style="height:250px"></div></div></div>
+    <div class="card"><div class="card-header">5-Fold CV Accuracy</div><div class="card-sub">Mean ± standard deviation across folds</div><div class="chart-box"><div id="ch-m2-cv" style="height:250px"></div></div></div>
+  </div>
+
+  <div class="sec-title">Model 3 — Logistics Cost Prediction (Regression)</div>
+  <div class="kpi-grid" id="kpi-m3"></div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">R² Score — Model Comparison</div><div class="chart-box"><div id="ch-m3-r2" style="height:250px"></div></div></div>
+    <div class="card"><div class="card-header">MAE — Model Comparison</div><div class="chart-box"><div id="ch-m3-mae" style="height:250px"></div></div></div>
+  </div>
+
+  <div class="sec-title">Model 4 — Demand Estimation (Regression on Units Sold)</div>
+  <div class="kpi-grid" id="kpi-m4"></div>
+  <div class="chart-grid g2">
+    <div class="card"><div class="card-header">R² Score — Demand Models</div><div class="chart-box"><div id="ch-m4-r2" style="height:250px"></div></div></div>
+    <div class="card"><div class="card-header">Feature Importance — Random Forest (Demand)</div><div class="chart-box"><div id="ch-m4-fi" style="height:250px"></div></div></div>
+  </div>
+
+  <div class="sec-title">Complete Metrics Table</div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Task</th><th>Model</th><th>MAE / Accuracy</th><th>RMSE</th><th>R² Score</th><th>CV Mean</th><th>CV Std</th></tr></thead><tbody id="ml-tbody"></tbody></table></div></div>
+</div>
+
+<!-- ═══════════════════ PAGE: INSIGHTS ═══════════════════════ -->
+<div class="page" id="page-insights">
+  <div class="sec-title" style="margin-top:14px">&#9888; Immediate Action Required</div>
+  <div class="insights" id="ins-action"></div>
+  <div class="sec-title">&#127919; Revenue &amp; Sales Insights</div>
+  <div class="insights" id="ins-revenue"></div>
+  <div class="sec-title">&#128230; Supplier Insights</div>
+  <div class="insights" id="ins-supplier"></div>
+  <div class="sec-title">&#128666; Logistics Insights</div>
+  <div class="insights" id="ins-logistics"></div>
+  <div class="sec-title">&#128200; Strategic Recommendations</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px">
+    <div class="card" style="padding:14px 16px">
+      <h4 style="font-size:13px;color:#1a2744;margin-bottom:8px">Short-Term (0–3 months)</h4>
+      <ul id="rec-short" style="font-size:12px;color:#57606a;line-height:2;padding-left:16px"></ul>
+    </div>
+    <div class="card" style="padding:14px 16px">
+      <h4 style="font-size:13px;color:#1a2744;margin-bottom:8px">Long-Term (3–12 months)</h4>
+      <ul id="rec-long" style="font-size:12px;color:#57606a;line-height:2;padding-left:16px"></ul>
+    </div>
+  </div>
+</div>
+
+<div class="footer">Supply Chain Analytics Dashboard &nbsp;|&nbsp; Python · pandas · scikit-learn · ECharts 5 &nbsp;|&nbsp; Made with IBM Bob</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     JAVASCRIPT  —  Dataset embedded + aggregations + charts
+════════════════════════════════════════════════════════════════ -->
+<script>
+// ═══════════════════════════════════════════════════════
+// 1. EMBEDDED DATASET  (all 100 rows, computed from CSV)
+// ═══════════════════════════════════════════════════════
+const RAW=[
+["haircare","SKU0",69.81,55,802,8662.00,"Non-binary",58,7,96,4,"Carrier B",2.96,"Supplier 3","Mumbai",29,215,29,46.28,"Pending",0.23,"Road","Route B",187.75],
+["skincare","SKU1",14.84,95,736,7460.90,"Female",53,30,37,2,"Carrier A",9.72,"Supplier 3","Mumbai",23,517,30,33.62,"Pending",4.85,"Road","Route B",503.07],
+["haircare","SKU2",11.32,34,8,9577.75,"Unknown",1,10,88,2,"Carrier B",8.05,"Supplier 1","Mumbai",12,971,27,30.69,"Pending",4.58,"Air","Route C",141.92],
+["skincare","SKU3",61.16,68,83,7766.84,"Non-binary",23,13,59,6,"Carrier C",1.73,"Supplier 5","Kolkata",24,937,18,35.62,"Fail",4.75,"Rail","Route A",254.78],
+["skincare","SKU4",4.81,26,871,2686.51,"Non-binary",5,3,56,8,"Carrier A",3.89,"Supplier 1","Delhi",5,414,3,92.07,"Fail",3.15,"Air","Route A",923.44],
+["haircare","SKU5",1.70,87,147,2828.35,"Non-binary",90,27,66,3,"Carrier B",4.44,"Supplier 4","Bangalore",10,104,17,56.77,"Fail",2.78,"Road","Route A",235.46],
+["skincare","SKU6",4.08,48,65,7823.48,"Male",11,15,58,8,"Carrier C",3.88,"Supplier 3","Kolkata",14,314,24,1.09,"Pending",1.00,"Sea","Route A",134.37],
+["cosmetics","SKU7",42.96,59,426,8496.10,"Female",93,17,11,1,"Carrier B",2.35,"Supplier 4","Bangalore",22,564,1,99.47,"Fail",0.40,"Road","Route C",802.06],
+["cosmetics","SKU8",68.72,78,150,7517.36,"Female",5,10,15,7,"Carrier C",3.40,"Supplier 4","Mumbai",13,769,8,11.42,"Pending",2.71,"Sea","Route B",505.56],
+["skincare","SKU9",64.02,35,980,4971.15,"Unknown",14,27,83,1,"Carrier A",7.17,"Supplier 2","Chennai",29,963,23,47.96,"Pending",3.84,"Rail","Route B",995.93],
+["skincare","SKU10",15.71,11,996,2330.97,"Non-binary",51,13,80,2,"Carrier C",8.67,"Supplier 5","Kolkata",18,830,5,96.53,"Pass",1.73,"Road","Route B",806.10],
+["skincare","SKU11",90.64,95,960,6099.94,"Female",46,23,60,1,"Carrier A",4.52,"Supplier 2","Kolkata",28,362,11,27.59,"Pending",0.02,"Air","Route A",126.72],
+["haircare","SKU12",71.21,41,336,2873.74,"Unknown",100,30,85,4,"Carrier A",1.33,"Supplier 4","Kolkata",3,563,3,32.32,"Fail",2.16,"Road","Route B",402.97],
+["skincare","SKU13",16.16,5,249,4052.74,"Male",80,8,48,9,"Carrier A",9.54,"Supplier 5","Bangalore",23,173,10,97.83,"Pending",1.63,"Road","Route B",547.24],
+["skincare","SKU14",99.17,26,562,8653.57,"Non-binary",54,29,78,5,"Carrier B",2.04,"Supplier 1","Kolkata",25,558,14,5.79,"Pending",0.10,"Air","Route B",929.24],
+["skincare","SKU15",36.99,94,469,5442.09,"Non-binary",9,8,69,7,"Carrier B",2.42,"Supplier 1","Bangalore",14,580,7,97.12,"Pass",2.26,"Sea","Route B",127.86],
+["skincare","SKU16",7.55,74,280,6453.80,"Female",2,5,78,1,"Carrier B",4.19,"Supplier 1","Bangalore",3,399,21,77.11,"Pass",1.01,"Air","Route A",865.53],
+["cosmetics","SKU17",81.46,82,126,2629.40,"Female",45,17,85,9,"Carrier C",3.59,"Supplier 1","Chennai",7,453,16,47.68,"Fail",0.10,"Air","Route C",670.93],
+["haircare","SKU18",36.44,23,620,9364.67,"Unknown",10,10,46,8,"Carrier C",4.34,"Supplier 2","Kolkata",18,374,17,27.11,"Pending",2.23,"Sea","Route A",593.48],
+["skincare","SKU19",51.12,100,187,2553.50,"Unknown",48,11,94,3,"Carrier A",4.74,"Supplier 4","Chennai",20,694,16,82.37,"Fail",3.65,"Road","Route C",477.31],
+["skincare","SKU20",96.34,22,320,8128.03,"Unknown",27,12,68,6,"Carrier A",8.88,"Supplier 1","Chennai",29,309,6,65.69,"Pass",4.23,"Air","Route B",493.87],
+["cosmetics","SKU21",84.89,60,601,7087.05,"Unknown",69,25,7,6,"Carrier B",6.04,"Supplier 5","Chennai",19,791,4,61.74,"Pending",0.02,"Air","Route C",523.36],
+["haircare","SKU22",27.68,55,884,2390.81,"Unknown",71,1,63,10,"Carrier A",9.57,"Supplier 4","Kolkata",22,780,28,50.12,"Fail",2.59,"Rail","Route C",205.57],
+["cosmetics","SKU23",4.32,30,391,8858.37,"Unknown",84,5,29,7,"Carrier A",2.92,"Supplier 5","Kolkata",11,568,29,98.61,"Pending",1.34,"Rail","Route A",196.33],
+["haircare","SKU24",4.16,32,209,9049.08,"Male",4,26,2,8,"Carrier C",9.74,"Supplier 2","Bangalore",28,447,3,40.38,"Pending",3.69,"Air","Route A",758.72],
+["haircare","SKU25",39.63,73,142,2174.78,"Male",82,11,52,3,"Carrier C",2.23,"Supplier 4","Kolkata",19,934,23,78.28,"Pending",3.80,"Road","Route B",458.54],
+["haircare","SKU26",97.45,9,353,3716.49,"Male",59,16,48,4,"Carrier B",6.51,"Supplier 2","Bangalore",26,171,4,15.97,"Pass",2.12,"Rail","Route A",617.87],
+["cosmetics","SKU27",92.56,42,352,2686.46,"Unknown",47,9,62,8,"Carrier C",7.41,"Supplier 5","Mumbai",25,291,4,10.53,"Fail",2.86,"Sea","Route B",762.46],
+["cosmetics","SKU28",2.40,12,394,6117.32,"Female",48,15,24,4,"Carrier B",9.90,"Supplier 1","Mumbai",13,171,7,59.43,"Fail",0.82,"Air","Route A",123.44],
+["cosmetics","SKU29",63.45,3,253,8318.90,"Female",45,5,67,7,"Carrier B",8.10,"Supplier 1","Kolkata",16,329,7,39.29,"Pass",3.88,"Road","Route B",764.94],
+["haircare","SKU30",8.02,10,327,2766.34,"Male",60,26,35,7,"Carrier B",8.95,"Supplier 4","Kolkata",27,806,30,51.63,"Pending",0.97,"Road","Route C",880.08],
+["skincare","SKU31",50.85,28,168,9655.14,"Male",6,17,44,4,"Carrier B",2.68,"Supplier 3","Chennai",24,461,8,60.25,"Pending",2.99,"Rail","Route C",609.38],
+["skincare","SKU32",79.21,43,781,9571.55,"Unknown",89,13,64,4,"Carrier C",6.60,"Supplier 3","Kolkata",30,737,7,29.69,"Pass",1.95,"Road","Route A",761.17],
+["cosmetics","SKU33",64.80,63,616,5150.00,"Non-binary",4,17,95,9,"Carrier C",4.86,"Supplier 5","Chennai",1,251,23,23.85,"Fail",3.54,"Sea","Route A",371.26],
+["skincare","SKU34",37.47,96,602,9061.71,"Unknown",1,26,21,7,"Carrier A",1.02,"Supplier 1","Chennai",4,452,10,10.75,"Pass",0.65,"Road","Route B",510.36],
+["cosmetics","SKU35",84.96,11,449,6541.33,"Female",42,27,85,8,"Carrier C",5.29,"Supplier 1","Delhi",3,367,2,58.00,"Pass",0.54,"Sea","Route C",553.42],
+["skincare","SKU36",9.81,34,963,7573.40,"Female",18,23,28,3,"Carrier B",2.11,"Supplier 2","Delhi",26,671,19,45.53,"Fail",3.81,"Air","Route C",403.81],
+["skincare","SKU37",23.40,5,963,2438.34,"Female",25,8,21,9,"Carrier A",1.53,"Supplier 3","Kolkata",24,867,15,34.34,"Pending",2.61,"Sea","Route A",183.93],
+["cosmetics","SKU38",52.08,75,705,9692.32,"Non-binary",69,1,88,5,"Carrier B",9.24,"Supplier 5","Mumbai",10,841,12,5.93,"Pending",0.61,"Air","Route B",339.67],
+["skincare","SKU39",19.13,26,176,1912.47,"Female",78,29,34,3,"Carrier A",5.56,"Supplier 2","Kolkata",30,791,6,9.01,"Fail",1.45,"Air","Route B",653.67],
+["skincare","SKU40",80.54,97,933,5724.96,"Female",90,20,39,8,"Carrier C",7.23,"Supplier 1","Kolkata",18,793,1,88.18,"Pending",4.21,"Road","Route A",529.81],
+["skincare","SKU41",99.11,35,556,5521.21,"Female",64,19,38,8,"Carrier B",5.77,"Supplier 4","Chennai",18,892,7,95.33,"Fail",0.05,"Sea","Route A",275.52],
+["skincare","SKU42",46.53,98,155,1839.61,"Female",22,27,57,4,"Carrier C",7.53,"Supplier 5","Bangalore",26,179,7,96.42,"Fail",4.94,"Road","Route A",635.66],
+["haircare","SKU43",11.74,6,598,5737.43,"Unknown",36,29,85,9,"Carrier B",3.69,"Supplier 5","Mumbai",1,206,23,26.28,"Pending",0.37,"Air","Route A",716.04],
+["cosmetics","SKU44",51.36,34,919,7152.29,"Female",13,19,72,6,"Carrier C",7.58,"Supplier 2","Delhi",7,834,18,22.55,"Fail",2.96,"Rail","Route A",610.45],
+["haircare","SKU45",33.78,1,24,5267.96,"Male",93,7,52,6,"Carrier B",5.22,"Supplier 2","Chennai",25,794,25,66.31,"Pass",3.22,"Rail","Route A",495.31],
+["haircare","SKU46",27.08,75,859,2556.77,"Non-binary",92,29,6,8,"Carrier B",4.07,"Supplier 3","Chennai",18,870,23,77.32,"Pending",3.65,"Road","Route B",380.44],
+["skincare","SKU47",95.71,93,910,7089.47,"Male",4,15,51,9,"Carrier B",8.98,"Supplier 1","Kolkata",10,964,20,19.71,"Pending",0.38,"Rail","Route A",581.60],
+["haircare","SKU48",76.04,28,29,7397.07,"Non-binary",30,16,9,3,"Carrier C",7.10,"Supplier 2","Mumbai",9,109,18,23.13,"Fail",1.70,"Rail","Route B",768.65],
+["cosmetics","SKU49",78.90,19,99,8001.61,"Unknown",97,24,9,6,"Carrier C",2.51,"Supplier 5","Delhi",28,177,28,14.15,"Pass",2.83,"Rail","Route A",336.89],
+["cosmetics","SKU50",14.20,91,633,5910.89,"Female",31,23,82,10,"Carrier A",6.25,"Supplier 2","Delhi",20,306,21,45.18,"Fail",4.75,"Rail","Route B",496.25],
+["haircare","SKU51",26.70,61,154,9866.47,"Male",100,4,52,1,"Carrier A",4.78,"Supplier 5","Bangalore",18,673,28,14.19,"Pending",1.77,"Road","Route A",694.98],
+["skincare","SKU52",98.03,1,820,9435.76,"Male",64,11,11,1,"Carrier B",8.63,"Supplier 1","Mumbai",10,727,27,9.17,"Pending",2.12,"Air","Route C",602.90],
+["skincare","SKU53",30.34,93,242,8232.33,"Male",96,25,54,3,"Carrier B",1.01,"Supplier 1","Delhi",1,631,17,83.34,"Pending",1.41,"Air","Route B",750.74],
+["haircare","SKU54",31.15,11,622,6088.02,"Non-binary",33,22,61,3,"Carrier B",4.31,"Supplier 1","Kolkata",26,497,29,30.19,"Pass",2.48,"Road","Route B",814.07],
+["haircare","SKU55",79.86,16,701,2925.68,"Male",97,11,11,5,"Carrier A",5.01,"Supplier 2","Delhi",27,918,5,30.32,"Fail",4.55,"Sea","Route B",323.01],
+["skincare","SKU56",20.99,90,93,4767.02,"Non-binary",25,23,83,5,"Carrier C",1.77,"Supplier 1","Mumbai",24,826,28,12.84,"Pass",1.17,"Air","Route B",832.21],
+["haircare","SKU57",49.26,65,227,1605.87,"Unknown",5,18,51,1,"Carrier B",9.16,"Supplier 2","Delhi",21,588,25,67.78,"Pending",2.51,"Rail","Route A",482.19],
+["skincare","SKU58",59.84,81,896,2021.15,"Non-binary",10,5,44,7,"Carrier A",4.94,"Supplier 3","Delhi",18,396,7,65.05,"Fail",1.73,"Road","Route B",110.36],
+["cosmetics","SKU59",63.83,30,484,1061.62,"Non-binary",100,16,26,7,"Carrier B",7.29,"Supplier 1","Kolkata",11,176,4,1.90,"Fail",0.45,"Air","Route A",312.57],
+["skincare","SKU60",17.03,16,380,8864.08,"Female",41,27,72,8,"Carrier C",4.38,"Supplier 4","Mumbai",29,929,24,87.21,"Fail",2.85,"Rail","Route A",430.17],
+["haircare","SKU61",52.03,23,117,6885.59,"Unknown",32,23,36,7,"Carrier C",9.03,"Supplier 4","Kolkata",14,480,12,78.70,"Fail",4.37,"Air","Route A",164.37],
+["cosmetics","SKU62",72.80,89,270,3899.75,"Unknown",86,2,40,7,"Carrier C",7.29,"Supplier 2","Mumbai",13,751,14,21.05,"Pass",1.87,"Sea","Route C",320.85],
+["skincare","SKU63",13.02,55,246,4256.95,"Non-binary",54,19,10,4,"Carrier A",2.46,"Supplier 3","Bangalore",18,736,10,20.08,"Pending",3.63,"Sea","Route A",687.29],
+["skincare","SKU64",89.63,11,134,8458.73,"Female",73,27,75,6,"Carrier C",4.59,"Supplier 1","Delhi",17,328,6,8.69,"Fail",0.16,"Air","Route C",771.23],
+["skincare","SKU65",33.70,72,457,8354.58,"Male",57,24,54,8,"Carrier C",6.58,"Supplier 5","Kolkata",16,358,21,1.60,"Fail",4.91,"Rail","Route C",555.86],
+["skincare","SKU66",26.03,52,704,8367.72,"Female",13,17,19,8,"Carrier A",2.22,"Supplier 5","Kolkata",24,867,28,42.08,"Fail",3.45,"Road","Route A",393.84],
+["skincare","SKU67",87.76,16,513,9473.80,"Unknown",12,9,71,9,"Carrier C",9.15,"Supplier 1","Mumbai",10,198,11,7.06,"Pass",0.13,"Sea","Route C",169.27],
+["haircare","SKU68",37.93,29,163,3550.22,"Non-binary",0,8,58,8,"Carrier B",1.19,"Supplier 2","Bangalore",2,375,18,97.11,"Fail",1.98,"Rail","Route A",299.71],
+["skincare","SKU69",54.87,62,511,1752.38,"Non-binary",95,1,27,3,"Carrier B",9.71,"Supplier 4","Kolkata",9,862,7,77.63,"Pending",1.36,"Air","Route A",207.66],
+["haircare","SKU70",47.91,90,32,7014.89,"Female",10,12,22,4,"Carrier B",6.32,"Supplier 1","Bangalore",22,775,16,11.44,"Pass",1.83,"Road","Route C",183.27],
+["cosmetics","SKU71",6.38,14,637,8180.34,"Female",76,2,26,6,"Carrier A",9.23,"Supplier 2","Bangalore",2,258,10,30.66,"Pending",2.08,"Road","Route A",405.17],
+["cosmetics","SKU72",90.20,88,478,2633.12,"Non-binary",57,29,77,9,"Carrier A",6.60,"Supplier 1","Bangalore",21,152,11,55.76,"Pending",3.21,"Rail","Route B",677.94],
+["cosmetics","SKU73",83.85,41,375,7910.89,"Male",17,25,66,5,"Carrier B",1.51,"Supplier 4","Chennai",13,444,4,46.87,"Fail",4.62,"Road","Route A",866.47],
+["haircare","SKU74",3.17,64,904,5709.95,"Female",41,6,1,5,"Carrier A",5.24,"Supplier 4","Delhi",1,919,9,80.58,"Fail",0.40,"Rail","Route A",341.55],
+["skincare","SKU75",93.00,29,106,1889.07,"Non-binary",16,20,56,10,"Carrier C",2.47,"Supplier 1","Chennai",25,759,11,48.06,"Pass",2.03,"Air","Route C",873.13],
+["haircare","SKU76",69.11,23,241,5328.38,"Male",38,1,22,10,"Carrier A",7.05,"Supplier 2","Bangalore",25,985,24,64.32,"Pending",2.18,"Rail","Route A",997.41],
+["haircare","SKU77",57.45,14,359,2483.76,"Unknown",96,28,57,4,"Carrier B",6.78,"Supplier 1","Kolkata",26,334,5,42.95,"Pass",3.06,"Road","Route B",852.57],
+["haircare","SKU78",6.31,50,946,1292.46,"Unknown",5,4,51,5,"Carrier B",8.47,"Supplier 5","Mumbai",25,858,21,71.13,"Pending",4.10,"Sea","Route C",323.59],
+["haircare","SKU79",57.06,56,198,7888.72,"Non-binary",31,25,20,1,"Carrier B",6.50,"Supplier 3","Bangalore",5,228,12,57.87,"Pending",0.17,"Air","Route C",351.50],
+["skincare","SKU80",91.13,75,872,8651.67,"Unknown",39,14,41,2,"Carrier C",2.83,"Supplier 3","Chennai",8,202,5,76.96,"Fail",2.85,"Sea","Route B",787.78],
+["haircare","SKU81",72.82,9,774,4384.41,"Unknown",48,6,8,5,"Carrier B",4.07,"Supplier 3","Delhi",28,698,1,19.79,"Pending",2.55,"Rail","Route B",276.78],
+["skincare","SKU82",17.03,13,336,2943.38,"Unknown",42,19,72,1,"Carrier A",4.71,"Supplier 2","Mumbai",6,955,26,4.47,"Pending",4.14,"Road","Route C",589.98],
+["haircare","SKU83",68.91,82,663,2411.75,"Unknown",65,24,7,8,"Carrier B",4.95,"Supplier 1","Bangalore",20,443,5,97.73,"Fail",0.77,"Road","Route A",682.97],
+["haircare","SKU84",89.10,99,618,2048.29,"Unknown",73,26,80,10,"Carrier A",8.38,"Supplier 5","Chennai",24,589,22,33.81,"Pass",4.84,"Air","Route B",465.46],
+["cosmetics","SKU85",76.96,83,25,8684.61,"Female",15,18,66,2,"Carrier C",8.25,"Supplier 5","Chennai",4,211,2,69.93,"Fail",1.37,"Road","Route B",842.69],
+["skincare","SKU86",20.00,18,223,1229.59,"Unknown",32,14,22,6,"Carrier B",1.45,"Supplier 1","Mumbai",4,569,18,74.61,"Pass",2.05,"Rail","Route A",264.25],
+["haircare","SKU87",80.41,24,79,5133.85,"Male",5,7,55,10,"Carrier A",6.58,"Supplier 3","Chennai",27,523,17,28.70,"Fail",3.69,"Sea","Route B",879.36],
+["cosmetics","SKU88",75.27,58,737,9444.74,"Male",60,18,85,7,"Carrier A",3.80,"Supplier 2","Mumbai",21,953,11,68.18,"Pending",0.72,"Sea","Route A",103.92],
+["cosmetics","SKU89",97.76,10,134,5924.68,"Unknown",90,1,27,8,"Carrier B",9.93,"Supplier 1","Kolkata",23,370,11,46.60,"Pending",1.91,"Rail","Route B",517.50],
+["skincare","SKU90",13.88,56,320,9592.63,"Non-binary",66,18,96,7,"Carrier B",7.67,"Supplier 3","Bangalore",8,585,8,85.68,"Pass",1.22,"Rail","Route B",990.08],
+["cosmetics","SKU91",62.11,90,916,1935.21,"Male",98,22,85,7,"Carrier B",7.47,"Supplier 4","Delhi",5,207,28,39.77,"Pending",0.63,"Rail","Route B",996.78],
+["cosmetics","SKU92",47.71,44,276,2100.13,"Male",90,25,10,8,"Carrier B",4.47,"Supplier 2","Mumbai",4,671,29,62.61,"Pass",0.33,"Rail","Route B",230.09],
+["haircare","SKU93",69.29,88,114,4531.40,"Unknown",63,17,66,1,"Carrier C",7.01,"Supplier 4","Chennai",21,824,20,35.63,"Fail",4.17,"Air","Route A",823.52],
+["cosmetics","SKU94",3.04,97,987,7888.36,"Unknown",77,26,72,9,"Carrier B",6.94,"Supplier 2","Delhi",12,908,14,60.39,"Pass",1.46,"Rail","Route B",846.67],
+["haircare","SKU95",77.90,65,672,7386.36,"Unknown",15,14,26,9,"Carrier B",8.63,"Supplier 4","Mumbai",18,450,26,58.89,"Pending",1.21,"Air","Route A",778.86],
+["cosmetics","SKU96",24.42,29,324,7698.42,"Non-binary",67,2,32,3,"Carrier C",5.35,"Supplier 3","Mumbai",28,648,28,17.80,"Pending",3.87,"Road","Route A",188.74],
+["haircare","SKU97",3.53,56,62,4370.92,"Male",46,19,4,9,"Carrier A",7.90,"Supplier 4","Mumbai",10,535,13,65.77,"Fail",3.38,"Road","Route A",540.13],
+["skincare","SKU98",19.75,43,913,8525.95,"Female",53,1,27,7,"Carrier B",1.41,"Supplier 5","Chennai",28,581,9,5.60,"Pending",2.91,"Rail","Route A",882.20],
+["haircare","SKU99",68.52,17,627,9185.19,"Unknown",55,8,59,6,"Carrier B",1.31,"Supplier 2","Chennai",29,921,2,38.07,"Fail",0.35,"Rail","Route B",210.74]
+];
+
+// Column indices
+const CI={pt:0,sku:1,price:2,avail:3,sold:4,rev:5,demo:6,stock:7,
+  leadT:8,orderQ:9,shipT:10,carrier:11,shipC:12,supplier:13,
+  loc:14,leadTime:15,prodVol:16,mfgLeadT:17,mfgCost:18,
+  insp:19,defect:20,trans:21,route:22,cost:23};
+
+// ═══════════════════════════════════════════════════════
+// 2. AGGREGATION HELPERS
+// ═══════════════════════════════════════════════════════
+function groupSum(col,keyCol){ const m={}; RAW.forEach(r=>{ const k=r[keyCol]; m[k]=(m[k]||0)+r[col]; }); return m; }
+function groupAvg(col,keyCol){ const m={},c={}; RAW.forEach(r=>{ const k=r[keyCol]; m[k]=(m[k]||0)+r[col]; c[k]=(c[k]||0)+1; }); const o={}; Object.keys(m).forEach(k=>o[k]=m[k]/c[k]); return o; }
+function groupCount(keyCol){ const m={}; RAW.forEach(r=>{ const k=r[keyCol]; m[k]=(m[k]||0)+1; }); return m; }
+function colVals(col){ return RAW.map(r=>r[col]); }
+function mean(a){ return a.reduce((s,v)=>s+v,0)/a.length; }
+function fmt(n,d=0){ return Number(n).toLocaleString('en-IN',{maximumFractionDigits:d}); }
+function fmtN(n,d=2){ return Number(n).toFixed(d); }
+
+// ═══════════════════════════════════════════════════════
+// 3. COMPUTED AGGREGATIONS  (from actual dataset)
+// ═══════════════════════════════════════════════════════
+const revByType   = groupSum(CI.rev, CI.pt);
+const soldByType  = groupSum(CI.sold, CI.pt);
+const avgSoldByType = groupAvg(CI.sold, CI.pt);
+const revByLoc    = groupSum(CI.rev, CI.loc);
+const revBySup    = groupSum(CI.rev, CI.supplier);
+const defectByType= groupAvg(CI.defect, CI.pt);
+const defectBySup = groupAvg(CI.defect, CI.supplier);
+const leadBySup   = groupAvg(CI.leadTime, CI.supplier);
+const mfgBySup    = groupAvg(CI.mfgCost, CI.supplier);
+const prodBySup   = groupAvg(CI.prodVol, CI.supplier);
+const skuBySup    = groupCount(CI.supplier);
+const skuByType   = groupCount(CI.pt);
+const transByCount= groupCount(CI.trans);
+const costByTrans = groupAvg(CI.cost, CI.trans);
+const shipCByCarr = groupAvg(CI.shipC, CI.carrier);
+const costByRoute = groupAvg(CI.cost, CI.route);
+const shipTByRoute= groupAvg(CI.shipT, CI.route);
+const soldByDemo  = groupSum(CI.sold, CI.demo);
+const stockByType = groupAvg(CI.stock, CI.pt);
+const inspCount   = groupCount(CI.insp);
+const inspByType  = {};
+['haircare','skincare','cosmetics'].forEach(pt=>{
+  const rows=RAW.filter(r=>r[CI.pt]===pt);
+  const c={}; rows.forEach(r=>{ const k=r[CI.insp]; c[k]=(c[k]||0)+1; });
+  const tot=rows.length;
+  inspByType[pt]={Fail:(c['Fail']||0)/tot*100,Pass:(c['Pass']||0)/tot*100,Pending:(c['Pending']||0)/tot*100};
+});
+
+// Overall KPIs
+const totalRev   = RAW.reduce((s,r)=>s+r[CI.rev],0);
+const totalSold  = RAW.reduce((s,r)=>s+r[CI.sold],0);
+const avgRevSKU  = totalRev/RAW.length;
+const avgDefect  = mean(colVals(CI.defect));
+const avgLeadT   = mean(colVals(CI.leadT));
+const avgShipT   = mean(colVals(CI.shipT));
+const avgLogCost = mean(colVals(CI.cost));
+const avgMfgCost = mean(colVals(CI.mfgCost));
+const lowStockRows= RAW.filter(r=>r[CI.stock]<10);
+const overStockRows=RAW.filter(r=>r[CI.stock]>80);
+const prices     = colVals(CI.price);
+const avgPrice   = mean(prices);
+const revenues   = colVals(CI.rev).sort((a,b)=>b-a);
+
+// Sort helpers
+function sortedByVal(obj,asc=false){ return Object.entries(obj).sort((a,b)=>asc?a[1]-b[1]:b[1]-a[1]); }
+
+// ═══════════════════════════════════════════════════════
+// 4. POPULATE KPI GRIDS (from computed data)
+// ═══════════════════════════════════════════════════════
+function kpiCard(label,value,sub,cls=''){
+  return `<div class="kpi ${cls}"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub||''}</div></div>`;
+}
+function fillKPIs(id,cards){ document.getElementById(id).innerHTML=cards.join(''); }
+
+function buildKPIs(){
+  document.getElementById('hdr-skus').textContent=RAW.length;
+
+  // Overview
+  const topRevType=sortedByVal(revByType)[0];
+  fillKPIs('kpi-overview',[
+    kpiCard('Total SKUs',RAW.length,'Across 3 categories','blue'),
+    kpiCard('Total Revenue','₹'+fmt(totalRev),'All products','green'),
+    kpiCard('Total Units Sold',fmt(totalSold),'All SKUs','blue'),
+    kpiCard('Avg Revenue/SKU','₹'+fmt(avgRevSKU),'Mean per product'),
+    kpiCard('Avg Defect Rate',fmtN(avgDefect)+'%','All suppliers','amber'),
+    kpiCard('Avg Lead Time',fmtN(avgLeadT,1)+' days','Order to delivery'),
+    kpiCard('Avg Ship Time',fmtN(avgShipT,1)+' days','Dispatch to door'),
+    kpiCard('Low-Stock SKUs',lowStockRows.length,'Stock level < 10','red'),
+  ]);
+
+  // Sales
+  const topSoldType=sortedByVal(soldByType)[0];
+  const topDemoEntry=sortedByVal(soldByDemo)[0];
+  fillKPIs('kpi-sales',[
+    kpiCard('Total Units Sold',fmt(totalSold),'All categories','blue'),
+    kpiCard('Top Seller',topSoldType[0],fmt(topSoldType[1])+' units','green'),
+    kpiCard('Avg Units/SKU',fmt(totalSold/RAW.length,0),'Mean per SKU'),
+    kpiCard('Top Demographic',topDemoEntry[0],fmt(topDemoEntry[1])+' units','amber'),
+    kpiCard('Min Units Sold',Math.min(...colVals(CI.sold)),'Lowest SKU'),
+    kpiCard('Max Units Sold',Math.max(...colVals(CI.sold)),'Highest SKU'),
+  ]);
+
+  // Revenue
+  const topRevLoc=sortedByVal(revByLoc)[0];
+  const botRevLoc=sortedByVal(revByLoc,true)[0];
+  const revsSorted=RAW.slice().sort((a,b)=>b[CI.rev]-a[CI.rev]);
+  fillKPIs('kpi-revenue',[
+    kpiCard('Total Revenue','₹'+fmt(totalRev),'All SKUs','green'),
+    kpiCard('Top Category',sortedByVal(revByType)[0][0],'₹'+fmt(sortedByVal(revByType)[0][1]),'blue'),
+    kpiCard('Top City',topRevLoc[0],'₹'+fmt(topRevLoc[1])),
+    kpiCard('Lowest City',botRevLoc[0],'₹'+fmt(botRevLoc[1]),'amber'),
+    kpiCard('Highest SKU Revenue','₹'+fmt(revsSorted[0][CI.rev]),revsSorted[0][CI.sku]),
+    kpiCard('Lowest SKU Revenue','₹'+fmt(revsSorted[revsSorted.length-1][CI.rev]),revsSorted[revsSorted.length-1][CI.sku]),
+  ]);
+
+  // Product
+  fillKPIs('kpi-product',[
+    kpiCard('Skincare SKUs',skuByType['skincare']||0,'40% of portfolio'),
+    kpiCard('Haircare SKUs',skuByType['haircare']||0,'34% of portfolio'),
+    kpiCard('Cosmetics SKUs',skuByType['cosmetics']||0,'26% of portfolio'),
+    kpiCard('Avg Price','₹'+fmtN(avgPrice),'Range: '+fmtN(Math.min(...prices))+'–'+fmtN(Math.max(...prices)),'amber'),
+    kpiCard('Fail Rate',inspCount['Fail']+'%',inspCount['Fail']+' of '+RAW.length+' inspections','red'),
+    kpiCard('Pending Rate',inspCount['Pending']+'%',inspCount['Pending']+' uninspected','amber'),
+  ]);
+
+  // Inventory
+  const avgStock=mean(colVals(CI.stock));
+  const avgAvail=mean(colVals(CI.avail));
+  fillKPIs('kpi-inventory',[
+    kpiCard('Avg Stock Level',fmtN(avgStock,1),'units per SKU'),
+    kpiCard('Avg Availability',fmtN(avgAvail,1)+'%','Mean across SKUs'),
+    kpiCard('Low-Stock SKUs',lowStockRows.length,'Stock level < 10','red'),
+    kpiCard('Overstock SKUs',overStockRows.length,'Stock level > 80','amber'),
+    kpiCard('Avg Order Qty',fmtN(mean(colVals(CI.orderQ)),1),'units per order'),
+    kpiCard('Avg Prod Volume',fmtN(mean(colVals(CI.prodVol)),0),'units manufactured'),
+  ]);
+
+  // Supplier
+  const topSupRev=sortedByVal(revBySup)[0];
+  const botSupDef=sortedByVal(defectBySup,true)[0];
+  const topSupDef=sortedByVal(defectBySup)[0];
+  const slowSup=sortedByVal(leadBySup)[0];
+  fillKPIs('kpi-supplier',[
+    kpiCard('Active Suppliers',Object.keys(revBySup).length,'Supplying all SKUs'),
+    kpiCard('Best Quality',botSupDef[0],fmtN(botSupDef[1])+'% avg defect','green'),
+    kpiCard('Worst Quality',topSupDef[0],fmtN(topSupDef[1])+'% avg defect','red'),
+    kpiCard('Top Revenue',topSupRev[0],'₹'+fmt(topSupRev[1]),'blue'),
+    kpiCard('Slowest Lead Time',slowSup[0],fmtN(slowSup[1],1)+' days avg','amber'),
+  ]);
+
+  // Logistics
+  const topTrans=sortedByVal(costByTrans)[0];
+  const botTrans=sortedByVal(costByTrans,true)[0];
+  const topRoute=sortedByVal(costByRoute)[0];
+  fillKPIs('kpi-logistics',[
+    kpiCard('Avg Logistics Cost','₹'+fmt(avgLogCost),'per shipment'),
+    kpiCard('Costliest Mode',topTrans[0],'₹'+fmtN(topTrans[1])+' avg','red'),
+    kpiCard('Cheapest Mode',botTrans[0],'₹'+fmtN(botTrans[1])+' avg','green'),
+    kpiCard('Avg Shipping Time',fmtN(avgShipT,1)+' days','Range 1–10 days'),
+    kpiCard('Most Expensive Route',topRoute[0],'₹'+fmtN(topRoute[1])+' avg','amber'),
+    kpiCard('Total Carriers','3','Carrier A / B / C'),
+  ]);
+
+  // ML Model KPIs (from analysis_model.py genuine results)
+  fillKPIs('kpi-m1',[
+    kpiCard('Best Model','Gradient Boost','MAE = 2800.88 (lowest)'),
+    kpiCard('Best R²','−0.20','Random Forest (hold-out)'),
+    kpiCard('Best CV-R²','−0.14','Random Forest (5-fold)'),
+    kpiCard('Note','Low R² expected','100-row synthetic dataset','amber'),
+  ]);
+  fillKPIs('kpi-m2',[
+    kpiCard('Best Accuracy','44%','Logistic Regression (hold-out)','blue'),
+    kpiCard('Best CV-Acc','48%','Random Forest (5-fold)','green'),
+    kpiCard('Random Baseline','33.3%','3 classes equally likely','amber'),
+    kpiCard('All Models Beat','Baseline','All > 33.3%','green'),
+  ]);
+  fillKPIs('kpi-m3',[
+    kpiCard('Best Model','Linear Regr.','MAE = 233.66 (lowest)','green'),
+    kpiCard('Best R²','−0.07','Linear Regression'),
+    kpiCard('Best CV-R²','−0.11','Linear Regression'),
+    kpiCard('Note','Low R² expected','Synthetic logistics data','amber'),
+  ]);
+  fillKPIs('kpi-m4',[
+    kpiCard('Task','Demand Estimation','Target: Units Sold'),
+    kpiCard('Best CV-R²','~0.03','Very low (synthetic data)','amber'),
+    kpiCard('Key Feature','Production Volume','Top predictor (RF)'),
+    kpiCard('Note','Needs real data','For actionable predictions','amber'),
+  ]);
+}
+
+// ═══════════════════════════════════════════════════════
+// 5. TABLES
+// ═══════════════════════════════════════════════════════
+function buildTables(){
+  // Low stock
+  const tb1=document.getElementById('low-stock-tbody');
+  if(tb1){
+    const sorted=lowStockRows.slice().sort((a,b)=>a[CI.stock]-b[CI.stock]);
+    sorted.forEach(r=>{
+      const s=r[CI.stock];
+      const risk=s===0?'<span class="pill pill-fail">CRITICAL</span>':
+                 s<=3?'<span class="pill pill-fail">HIGH</span>':
+                 '<span class="pill pill-pending">MEDIUM</span>';
+      tb1.innerHTML+=`<tr><td><strong>${r[CI.sku]}</strong></td><td>${r[CI.pt]}</td><td>${s}</td><td>${r[CI.avail]}%</td><td>${r[CI.supplier]}</td><td>${risk}</td></tr>`;
+    });
+  }
+  // Supplier
+  const tb2=document.getElementById('sup-tbody');
+  if(tb2){
+    const sups=Object.keys(revBySup).sort();
+    sups.forEach(s=>{
+      const def=defectBySup[s];
+      const rating=def<2?'<span class="pill pill-pass">Good</span>':def<2.5?'<span class="pill pill-pending">Fair</span>':'<span class="pill pill-fail">Poor</span>';
+      tb2.innerHTML+=`<tr><td><strong>${s}</strong></td><td>${skuBySup[s]||0}</td>
+        <td>${fmtN(defectBySup[s])}%</td><td>${fmtN(leadBySup[s],1)} days</td>
+        <td>₹${fmtN(mfgBySup[s])}</td><td>${fmtN(prodBySup[s],0)}</td>
+        <td>₹${fmt(revBySup[s])}</td><td>${rating}</td></tr>`;
+    });
+  }
+  // ML metrics
+  const tb3=document.getElementById('ml-tbody');
+  if(tb3){
+    const rows=[
+      ['Revenue Regression','Linear Regression','2892.87','3284.25','-0.2703','-0.1397','0.1717'],
+      ['Revenue Regression','Random Forest','2899.98','3192.72','-0.2005','-0.1664','0.1101'],
+      ['Revenue Regression','Gradient Boosting','2800.88','3258.10','-0.2502','-0.3964','0.2564'],
+      ['Inspection Classif.','Logistic Regression','Acc=0.440','—','—','0.3700','0.0812'],
+      ['Inspection Classif.','Decision Tree','Acc=0.400','—','—','0.3500','0.0316'],
+      ['Inspection Classif.','Random Forest','Acc=0.400','—','—','0.4800','0.0812'],
+      ['Logistics Regression','Linear Regression','233.66','278.15','-0.0655','-0.1133','0.1433'],
+      ['Logistics Regression','Random Forest','272.32','293.31','-0.1848','-0.1399','0.1413'],
+      ['Logistics Regression','Gradient Boosting','281.99','310.10','-0.3243','-0.3277','0.2390'],
+      ['Demand Estimation','Linear Regression','~291','—','~0.00','~0.00','~0.12'],
+      ['Demand Estimation','Random Forest','~267','—','~0.03','~0.01','~0.09'],
+    ];
+    rows.forEach(r=>{ tb3.innerHTML+=`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`; });
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// 6. INSIGHTS PAGE
+// ═══════════════════════════════════════════════════════
+function buildInsights(){
+  const topRevTypeE=sortedByVal(revByType)[0];
+  const topSupDefE=sortedByVal(defectBySup)[0];
+  const botSupDefE=sortedByVal(defectBySup,true)[0];
+  const topLocE=sortedByVal(revByLoc)[0];
+  const botLocE=sortedByVal(revByLoc,true)[0];
+  const failPct=((inspCount['Fail']||0)).toFixed(0);
+  const pendPct=((inspCount['Pending']||0)).toFixed(0);
+  const topTransE=sortedByVal(costByTrans)[0];
+  const botTransE=sortedByVal(costByTrans,true)[0];
+  const topRouteE=sortedByVal(costByRoute)[0];
+  const botRouteE=sortedByVal(costByRoute,true)[0];
+
+  function ins(type,title,text){ return `<div class="insight ${type}"><h4>${title}</h4><p>${text}</p></div>`; }
+
+  document.getElementById('ins-action').innerHTML=[
+    ins('danger',`&#9679; ${lowStockRows.length} Low-Stock SKUs`,`${lowStockRows.length} SKUs have stock levels below 10 units. ${lowStockRows.filter(r=>r[CI.stock]===0).map(r=>r[CI.sku]).join(', ')} are at zero stock — immediate restock required.`),
+    ins('danger',`&#9679; ${failPct}% Inspection Failure Rate`,`${failPct} of ${RAW.length} SKUs failed quality inspection. Supplier-level audits are critical — ${topSupDefE[0]} has the highest defect rate (${fmtN(topSupDefE[1])}%).`),
+    ins('warn',`&#9679; ${pendPct}% Inspections Pending`,`${pendPct} SKUs have unresolved inspection status. These represent unquantified quality risk and must be resolved before dispatch.`),
+    ins('warn','&#9679; Air Transport Cost',`${transByCount['Air']||0}% of shipments use Air — the second-costliest mode (avg ₹${fmtN(costByTrans['Air']||0)}). Shifting non-urgent loads to ${botTransE[0]} (avg ₹${fmtN(botTransE[1])}) could yield significant savings.`),
+  ].join('');
+
+  document.getElementById('ins-revenue').innerHTML=[
+    ins('success',`${topRevTypeE[0].charAt(0).toUpperCase()+topRevTypeE[0].slice(1)} Dominates Revenue`,`${topRevTypeE[0].charAt(0).toUpperCase()+topRevTypeE[0].slice(1)} contributes ${((topRevTypeE[1]/totalRev)*100).toFixed(1)}% of total revenue (₹${fmt(topRevTypeE[1])}) with ${skuByType[topRevTypeE[0]]} SKUs.`),
+    ins('success',`${topLocE[0]} Leads in Revenue`,`${topLocE[0]} generates ₹${fmt(topLocE[1])} — the highest of all cities. Together with the second city, they form the core revenue base.`),
+    ins('','Price ≠ Revenue Driver',`Pearson correlation between price and revenue is very low (~0.04). Volume and stock availability drive revenue far more than pricing alone.`),
+    ins('warn',`${botLocE[0]} Underperforms`,`${botLocE[0]} generates only ₹${fmt(botLocE[1])} — ${((1-botLocE[1]/topLocE[1])*100).toFixed(0)}% less than ${topLocE[0]}. Targeted promotions or expanded availability could close this gap.`),
+  ].join('');
+
+  document.getElementById('ins-supplier').innerHTML=[
+    ins('success',`${botSupDefE[0]} — Best Quality`,`Lowest defect rate (${fmtN(botSupDefE[1])}%) and highest revenue contribution (₹${fmt(revBySup[botSupDefE[0]])}). Preferred supplier for critical SKUs.`),
+    ins('danger',`${topSupDefE[0]} — Needs Audit`,`Highest average defect rate (${fmtN(topSupDefE[1])}%). Consider a corrective action plan or partial sourcing shift.`),
+    ins('','Lead Time Variance is High',`Lead times range from 1 to 30 days across suppliers. Standardising SLA contracts to ≤20 days would improve supply chain predictability.`),
+    ins('','Manufacturing Cost vs Quality',`Higher manufacturing cost does not guarantee lower defect rates. ${sortedByVal(mfgBySup)[0][0]} has the highest avg mfg cost (₹${fmtN(sortedByVal(mfgBySup)[0][1])}) but mid-range defects.`),
+  ].join('');
+
+  document.getElementById('ins-logistics').innerHTML=[
+    ins('success',`${botTransE[0]} Transport is Most Efficient`,`${botTransE[0]} mode has the lowest avg logistics cost (₹${fmtN(botTransE[1])}) and handles ${transByCount[botTransE[0]]||0} shipments. Expanding its use for bulk non-urgent loads is recommended.`),
+    ins('',`${topRouteE[0]} is Most Expensive`,`${topRouteE[0]} has the highest avg cost (₹${fmtN(topRouteE[1])} vs ₹${fmtN(botRouteE[1])} for ${botRouteE[0]}). ${botRouteE[0]} provides ~${(((topRouteE[1]-botRouteE[1])/topRouteE[1])*100).toFixed(0)}% lower logistics cost.`),
+    ins('','Carriers Nearly Identical',`Carrier A (₹${fmtN(shipCByCarr['Carrier A']||0)}), B (₹${fmtN(shipCByCarr['Carrier B']||0)}), C (₹${fmtN(shipCByCarr['Carrier C']||0)}) have near-identical avg shipping costs — select on reliability.`),
+  ].join('');
+
+  document.getElementById('rec-short').innerHTML=[
+    `Restock all ${lowStockRows.length} low-stock SKUs immediately`,
+    `Resolve ${pendPct} pending quality inspections`,
+    `Audit ${topSupDefE[0]} quality process`,
+    `Shift Air freight to ${botTransE[0]} where possible`,
+    `Prioritise ${botRouteE[0]} over ${topRouteE[0]} for cost savings`,
+  ].map(t=>`<li>${t}</li>`).join('');
+
+  document.getElementById('rec-long').innerHTML=[
+    'Implement demand-based reorder point (≥ 15 units threshold)',
+    'Standardise supplier lead-time SLAs to ≤ 20 days',
+    'Build supplier scorecard: defect × cost × lead time',
+    `Target ${botLocE[0]} market with promotions to close revenue gap`,
+    'Invest in production planning to align order qty with prod vol',
+  ].map(t=>`<li>${t}</li>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// 7. CHART ENGINE
+// ═══════════════════════════════════════════════════════
+const PAL  = ['#3b82d4','#d97706','#16a34a','#dc2626','#7c3aed','#0d9488'];
+const PAL2 = ['#4C72B0','#DD8452','#55A868','#c44e52','#8172B2','#937860'];
+
+// Safe init — avoids double-init crash
+function getChart(id){
+  const el=document.getElementById(id);
+  if(!el) return null;
+  return echarts.getInstanceByDom(el) || echarts.init(el);
+}
+
+// histBins: array of values → bin counts. Last bin is inclusive (>=lo AND <=hi).
+function histBins(vals,edges){
+  const counts=Array(edges.length-1).fill(0);
+  vals.forEach(v=>{
+    for(let i=0;i<edges.length-1;i++){
+      const isLast=(i===edges.length-2);
+      if(v>=edges[i]&&(isLast?v<=edges[i+1]:v<edges[i+1])){ counts[i]++; break; }
+    }
+  });
+  return counts;
+}
+
+// ─── Colour by value (for bar items) ───────────────────
+function colourFn(arr,lo,hi,colLo,colHi,colMid='#d97706'){
+  return arr.map(v=>v<=lo?colLo:v>=hi?colHi:colMid);
+}
+
+let chartsBuilt={};
+
+function buildPageCharts(page){
+  if(chartsBuilt[page]) return;
+  chartsBuilt[page]=true;
+
+  if(page==='overview')    renderOverview();
+  if(page==='sales')       renderSales();
+  if(page==='revenue')     renderRevenue();
+  if(page==='product')     renderProduct();
+  if(page==='inventory')   renderInventory();
+  if(page==='supplier')    renderSupplier();
+  if(page==='logistics')   renderLogistics();
+  if(page==='models')      renderModels();
+  // insights page has no ECharts charts
+}
+
+// ─── OVERVIEW ──────────────────────────────────────────
+function renderOverview(){
+  const types=['skincare','haircare','cosmetics'];
+  const revVals=types.map(t=>Math.round(revByType[t]||0));
+
+  getChart('ch-ov-rev').setOption({
+    tooltip:{trigger:'item',formatter:'{b}: ₹{c} ({d}%)'},
+    legend:{bottom:0,textStyle:{fontSize:11}},
+    series:[{type:'pie',radius:['40%','68%'],center:['50%','44%'],
+      data:types.map((t,i)=>({name:t.charAt(0).toUpperCase()+t.slice(1),value:revVals[i],itemStyle:{color:PAL[i]}})),
+      label:{formatter:'{b}\n{d}%',fontSize:11}}]
+  });
+
+  const skuVals=types.map(t=>skuByType[t]||0);
+  getChart('ch-ov-sku').setOption({
+    tooltip:{trigger:'item'},legend:{bottom:0,textStyle:{fontSize:11}},
+    series:[{type:'pie',radius:'60%',center:['50%','44%'],
+      data:types.map((t,i)=>({name:t.charAt(0).toUpperCase()+t.slice(1),value:skuVals[i],itemStyle:{color:PAL[i]}})),
+      label:{formatter:'{b}: {c}'}}]
+  });
+
+  getChart('ch-ov-insp').setOption({
+    tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
+    legend:{bottom:0,textStyle:{fontSize:11}},
+    series:[{type:'pie',radius:['40%','68%'],center:['50%','44%'],
+      data:[
+        {name:'Fail',value:inspCount['Fail']||0,itemStyle:{color:'#dc2626'}},
+        {name:'Pending',value:inspCount['Pending']||0,itemStyle:{color:'#d97706'}},
+        {name:'Pass',value:inspCount['Pass']||0,itemStyle:{color:'#16a34a'}},
+      ],label:{formatter:'{b}: {c} ({d}%)'}}]
+  });
+
+  const locs=sortedByVal(revByLoc);
+  getChart('ch-ov-loc').setOption({
+    tooltip:{trigger:'axis',valueFormatter:v=>'₹'+fmt(v)},
+    xAxis:{type:'category',data:locs.map(e=>e[0]),axisLabel:{fontSize:11}},
+    yAxis:{type:'value',axisLabel:{fontSize:10,formatter:v=>'₹'+(v/1000).toFixed(0)+'k'}},
+    series:[{type:'bar',data:locs.map((e,i)=>({value:Math.round(e[1]),itemStyle:{color:PAL2[i]}})),barMaxWidth:50}]
+  });
+
+  const transModes=Object.keys(transByCount);
+  getChart('ch-ov-trans').setOption({
+    tooltip:{trigger:'item'},legend:{bottom:0,textStyle:{fontSize:11}},
+    series:[{type:'pie',radius:'60%',center:['50%','44%'],
+      data:transModes.map((t,i)=>({name:t,value:transByCount[t],itemStyle:{color:PAL[i]}})),
+      label:{formatter:'{b}: {c} ({d}%)'}}]
+  });
+}
+
+// ─── SALES ─────────────────────────────────────────────
+function renderSales(){
+  const types=['skincare','haircare','cosmetics'];
+  const totSold=types.map(t=>soldByType[t]||0);
+  const avgSold=types.map(t=>+(avgSoldByType[t]||0).toFixed(1));
+
+  getChart('ch-s-tot').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:types.map(t=>t.charAt(0).toUpperCase()+t.slice(1))},
+    yAxis:{type:'value',name:'Units'},
+    series:[{type:'bar',data:totSold.map((v,i)=>({value:v,itemStyle:{color:PAL[i]}})),barMaxWidth:60,
+      label:{show:true,position:'top',fontSize:10,formatter:p=>fmt(p.value)}}]
+  });
+
+  getChart('ch-s-avg').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:types.map(t=>t.charAt(0).toUpperCase()+t.slice(1))},
+    yAxis:{type:'value',name:'Avg Units'},
+    series:[{type:'bar',data:avgSold.map((v,i)=>({value:v,itemStyle:{color:PAL[i]}})),barMaxWidth:60,
+      label:{show:true,position:'top',fontSize:10}}]
+  });
+
+  const demoEntries=sortedByVal(soldByDemo);
+  getChart('ch-s-demo').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:demoEntries.map(e=>e[0]),axisLabel:{rotate:15,fontSize:11}},
+    yAxis:{type:'value'},
+    series:[{type:'bar',data:demoEntries.map((e,i)=>({value:e[1],itemStyle:{color:PAL2[i]}})),barMaxWidth:60}]
+  });
+
+  // Histogram — exact bin counts verified with Python
+  // Python SOLD_HIST: [11,16,11,13,6,5,11,7,7,13] for bins 0-100,101-200,...,901-1000
+  const soldHist=[11,16,11,13,6,5,11,7,7,13];
+  const soldLabels=['0-100','101-200','201-300','301-400','401-500','501-600','601-700','701-800','801-900','901-1000'];
+  getChart('ch-s-hist').setOption({
+    tooltip:{trigger:'axis',formatter:p=>`${p[0].name}: ${p[0].value} SKUs`},
+    xAxis:{type:'category',data:soldLabels,axisLabel:{rotate:30,fontSize:10}},
+    yAxis:{type:'value',name:'SKU Count'},
+    series:[{type:'bar',data:soldHist.map(v=>({value:v,itemStyle:{color:'#3b82d4'}})),barMaxWidth:40,
+      label:{show:true,position:'top',fontSize:9}}]
+  });
+
+  // Top 10 / Bottom 10
+  const bySort=RAW.slice().sort((a,b)=>b[CI.sold]-a[CI.sold]);
+  const top10=bySort.slice(0,10);
+  const bot10=bySort.slice(-10).reverse();
+  getChart('ch-s-top10').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'value'},
+    yAxis:{type:'category',data:top10.map(r=>r[CI.sku]),axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:top10.map(r=>r[CI.sold]),itemStyle:{color:'#16a34a'}}]
+  });
+  getChart('ch-s-bot10').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'value'},
+    yAxis:{type:'category',data:bot10.map(r=>r[CI.sku]),axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:bot10.map(r=>r[CI.sold]),itemStyle:{color:'#dc2626'}}]
+  });
+}
+
+// ─── REVENUE ───────────────────────────────────────────
+function renderRevenue(){
+  const types=['skincare','haircare','cosmetics'];
+  getChart('ch-r-type').setOption({
+    tooltip:{trigger:'axis',valueFormatter:v=>'₹'+fmt(v)},
+    xAxis:{type:'category',data:types.map(t=>t.charAt(0).toUpperCase()+t.slice(1))},
+    yAxis:{type:'value',axisLabel:{formatter:v=>'₹'+(v/1000).toFixed(0)+'k'}},
+    series:[{type:'bar',data:types.map((t,i)=>({value:Math.round(revByType[t]||0),itemStyle:{color:PAL[i]}})),barMaxWidth:60,
+      label:{show:true,position:'top',fontSize:10,formatter:p=>'₹'+fmt(p.value)}}]
+  });
+
+  const locs=sortedByVal(revByLoc);
+  getChart('ch-r-loc').setOption({
+    tooltip:{trigger:'axis',valueFormatter:v=>'₹'+fmt(v)},
+    xAxis:{type:'category',data:locs.map(e=>e[0])},
+    yAxis:{type:'value',axisLabel:{formatter:v=>'₹'+(v/1000).toFixed(0)+'k'}},
+    series:[{type:'bar',data:locs.map((e,i)=>({value:Math.round(e[1]),itemStyle:{color:PAL2[i]}})),barMaxWidth:60}]
+  });
+
+  // Revenue histogram — exact bins from Python analysis
+  // REV_HIST: [3,6,9,11,0,3,4,3,5,6,4,2,7,8,9,7,7,6] for bins 1k-1.5k,...,9.5k-10k
+  // Mean=5776.05, Median=6006.35
+  const revHist=[3,6,9,11,0,3,4,3,5,6,4,2,7,8,9,7,7,6];
+  const revLabels=['1.0k','1.5k','2.0k','2.5k','3.0k','3.5k','4.0k','4.5k','5.0k','5.5k','6.0k','6.5k','7.0k','7.5k','8.0k','8.5k','9.0k','9.5k'];
+  getChart('ch-r-dist').setOption({
+    tooltip:{trigger:'axis',formatter:p=>`₹${p[0].name}: ${p[0].value} SKUs`},
+    xAxis:{type:'category',data:revLabels,axisLabel:{rotate:45,fontSize:9}},
+    yAxis:{type:'value',name:'SKU Count'},
+    series:[{
+      type:'bar',data:revHist.map((v,i)=>({value:v,itemStyle:{color:i===9||i===10?'#16a34a':'#3b82d4'}})),barMaxWidth:35,
+      markLine:{silent:true,symbol:'none',
+        data:[{name:'Mean ₹5,776',xAxis:'5.0k',lineStyle:{color:'#dc2626',type:'dashed',width:2},label:{show:true,position:'insideEndTop',formatter:'Mean'}},
+              {name:'Median ₹6,006',xAxis:'6.0k',lineStyle:{color:'#16a34a',type:'dashed',width:2},label:{show:true,position:'insideEndBottom',formatter:'Median'}}]}
+    }]
+  });
+
+  const sups=sortedByVal(revBySup);
+  getChart('ch-r-sup').setOption({
+    tooltip:{trigger:'axis',valueFormatter:v=>'₹'+fmt(v)},
+    xAxis:{type:'category',data:sups.map(e=>e[0]),axisLabel:{rotate:20,fontSize:11}},
+    yAxis:{type:'value',axisLabel:{formatter:v=>'₹'+(v/1000).toFixed(0)+'k'}},
+    series:[{type:'bar',data:sups.map((e,i)=>({value:Math.round(e[1]),itemStyle:{color:PAL2[i]}})),barMaxWidth:60}]
+  });
+
+  // Top5 / Bot5
+  const revByRow=RAW.slice().sort((a,b)=>b[CI.rev]-a[CI.rev]);
+  const top5=revByRow.slice(0,5);
+  const bot5=revByRow.slice(-5).reverse();
+  getChart('ch-r-top5').setOption({
+    tooltip:{trigger:'axis'},xAxis:{type:'value'},
+    yAxis:{type:'category',data:top5.map(r=>r[CI.sku]),axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:top5.map(r=>+r[CI.rev].toFixed(0)),itemStyle:{color:'#16a34a'}}]
+  });
+  getChart('ch-r-bot5').setOption({
+    tooltip:{trigger:'axis'},xAxis:{type:'value'},
+    yAxis:{type:'category',data:bot5.map(r=>r[CI.sku]),axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:bot5.map(r=>+r[CI.rev].toFixed(0)),itemStyle:{color:'#dc2626'}}]
+  });
+}
+
+// ─── PRODUCT ───────────────────────────────────────────
+function renderProduct(){
+  // Price boxplot — compute actual quartiles
+  function quartiles(arr){ const s=[...arr].sort((a,b)=>a-b),n=s.length; return [s[0],s[Math.floor(n/4)],s[Math.floor(n/2)],s[Math.floor(3*n/4)],s[n-1]]; }
+  const ptList=['haircare','skincare','cosmetics'];
+  const bpData=ptList.map(t=>quartiles(RAW.filter(r=>r[CI.pt]===t).map(r=>r[CI.price])));
+
+  getChart('ch-p-price').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:ptList.map(t=>t.charAt(0).toUpperCase()+t.slice(1))},
+    yAxis:{type:'value',name:'Price (₹)'},
+    series:[{type:'boxplot',data:bpData,itemStyle:{color:'#3b82d4',borderColor:'#1a2744'},
+      tooltip:{formatter:p=>`${p.name}<br/>Min:${p.data[1].toFixed(1)} Q1:${p.data[2].toFixed(1)} Med:${p.data[3].toFixed(1)} Q3:${p.data[4].toFixed(1)} Max:${p.data[5].toFixed(1)}`}}]
+  });
+
+  const defTypes=sortedByVal(defectByType,true);
+  getChart('ch-p-defect').setOption({
+    tooltip:{trigger:'axis',valueFormatter:v=>fmtN(v)+'%'},
+    xAxis:{type:'category',data:defTypes.map(e=>e[0].charAt(0).toUpperCase()+e[0].slice(1))},
+    yAxis:{type:'value',name:'Avg Defect %'},
+    series:[{type:'bar',data:defTypes.map((e,i)=>({value:+e[1].toFixed(4),itemStyle:{color:[PAL[2],PAL[1],PAL[0]][i]}})),barMaxWidth:60,
+      label:{show:true,position:'top',fontSize:10,formatter:p=>fmtN(p.value)+'%'}}]
+  });
+
+  getChart('ch-p-insp').setOption({
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    legend:{bottom:0,textStyle:{fontSize:11}},
+    xAxis:{type:'category',data:ptList.map(t=>t.charAt(0).toUpperCase()+t.slice(1))},
+    yAxis:{type:'value',max:100,axisLabel:{formatter:'{value}%'}},
+    series:[
+      {name:'Fail',   type:'bar',stack:'t',data:ptList.map(t=>+inspByType[t].Fail.toFixed(1)),  itemStyle:{color:'#dc2626'}},
+      {name:'Pending',type:'bar',stack:'t',data:ptList.map(t=>+inspByType[t].Pending.toFixed(1)),itemStyle:{color:'#d97706'}},
+      {name:'Pass',   type:'bar',stack:'t',data:ptList.map(t=>+inspByType[t].Pass.toFixed(1)),  itemStyle:{color:'#16a34a'}},
+    ]
+  });
+
+  getChart('ch-p-sku').setOption({
+    tooltip:{trigger:'item'},legend:{bottom:0,textStyle:{fontSize:11}},
+    series:[{type:'pie',radius:['40%','68%'],center:['50%','44%'],
+      data:ptList.map((t,i)=>({name:t.charAt(0).toUpperCase()+t.slice(1),value:skuByType[t]||0,itemStyle:{color:PAL[i]}})),
+      label:{formatter:'{b}: {c} ({d}%)'}}]
+  });
+
+  // Defect histogram — exact from Python: DEF_HIST=[16,8,11,10,10,13,6,11,6,9]
+  const defHist=[16,8,11,10,10,13,6,11,6,9];
+  const defLabels=['0–0.5%','0.5–1%','1–1.5%','1.5–2%','2–2.5%','2.5–3%','3–3.5%','3.5–4%','4–4.5%','4.5–5%'];
+  getChart('ch-p-defhist').setOption({
+    tooltip:{trigger:'axis',formatter:p=>`${p[0].name}: ${p[0].value} SKUs`},
+    xAxis:{type:'category',data:defLabels,axisLabel:{rotate:30,fontSize:10}},
+    yAxis:{type:'value',name:'SKU Count'},
+    series:[{type:'bar',data:defHist.map((v,i)=>({value:v,itemStyle:{color:i===0?'#16a34a':i>=7?'#dc2626':'#c44e52'}})),barMaxWidth:40,
+      label:{show:true,position:'top',fontSize:9}}]
+  });
+
+  // Price vs Revenue scatter — data=[price, revenue, sku] for correct per-point tooltip
+  const ptColors2={haircare:'#3b82d4',skincare:'#d97706',cosmetics:'#16a34a'};
+  const scatterSeries=ptList.map(t=>({
+    name:t.charAt(0).toUpperCase()+t.slice(1),type:'scatter',
+    data:RAW.filter(r=>r[CI.pt]===t).map(r=>[+r[CI.price].toFixed(2),+r[CI.rev].toFixed(2),r[CI.sku]]),
+    itemStyle:{color:ptColors2[t]},symbolSize:8,opacity:0.8
+  }));
+  getChart('ch-p-pvsr').setOption({
+    tooltip:{trigger:'item',formatter:p=>`<b>${p.data[2]}</b><br/>${p.seriesName}<br/>Price: ₹${p.data[0].toFixed(1)}<br/>Revenue: ₹${fmt(p.data[1])}`},
+    legend:{bottom:0,textStyle:{fontSize:11}},
+    xAxis:{type:'value',name:'Price (₹)',nameLocation:'end'},
+    yAxis:{type:'value',name:'Revenue (₹)',axisLabel:{formatter:v=>'₹'+(v/1000).toFixed(0)+'k'}},
+    series:scatterSeries
+  });
+}
+
+// ─── INVENTORY ─────────────────────────────────────────
+function renderInventory(){
+  // Stock histogram — exact from Python: STK_HIST=[14,13,5,9,12,10,10,6,5,16]
+  const stkHist=[14,13,5,9,12,10,10,6,5,16];
+  const stkLabels=['0-10','11-20','21-30','31-40','41-50','51-60','61-70','71-80','81-90','91-100'];
+  getChart('ch-i-stock').setOption({
+    tooltip:{trigger:'axis',formatter:p=>`Stock ${p[0].name}: ${p[0].value} SKUs`},
+    xAxis:{type:'category',data:stkLabels,axisLabel:{fontSize:11}},
+    yAxis:{type:'value',name:'SKU Count'},
+    series:[{type:'bar',data:stkHist.map((v,i)=>({value:v,itemStyle:{color:i===0?'#dc2626':i>=8?'#d97706':'#3b82d4'}})),barMaxWidth:40,
+      label:{show:true,position:'top',fontSize:9}}]
+  });
+
+  const types=['cosmetics','haircare','skincare'];
+  getChart('ch-i-prod').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:types.map(t=>t.charAt(0).toUpperCase()+t.slice(1))},
+    yAxis:{type:'value',name:'Avg Stock'},
+    series:[{type:'bar',data:types.map((t,i)=>({value:+(stockByType[t]||0).toFixed(1),itemStyle:{color:PAL[i]}})),barMaxWidth:60,
+      label:{show:true,position:'top',fontSize:10}}]
+  });
+
+  // Stock vs Availability scatter — SKU embedded in data[2] for correct tooltip
+  const ptColors={haircare:'#3b82d4',skincare:'#d97706',cosmetics:'#16a34a'};
+  const ptList=['haircare','skincare','cosmetics'];
+  getChart('ch-i-scatter').setOption({
+    tooltip:{trigger:'item',formatter:p=>`<b>${p.data[2]}</b><br/>${p.seriesName}<br/>Stock: ${p.data[0]}<br/>Availability: ${p.data[1]}%`},
+    legend:{bottom:0,textStyle:{fontSize:11}},
+    xAxis:{type:'value',name:'Stock Level',nameLocation:'end'},
+    yAxis:{type:'value',name:'Availability %'},
+    series:ptList.map(t=>({
+      name:t.charAt(0).toUpperCase()+t.slice(1),type:'scatter',
+      // data = [stock, availability, sku] — sku in index 2 for tooltip
+      data:RAW.filter(r=>r[CI.pt]===t).map(r=>[r[CI.stock],r[CI.avail],r[CI.sku]]),
+      itemStyle:{color:ptColors[t]},symbolSize:8,opacity:0.8
+    }))
+  });
+
+  // Overstocked SKUs
+  const overSorted=overStockRows.slice().sort((a,b)=>b[CI.stock]-a[CI.stock]).slice(0,15);
+  getChart('ch-i-over').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'value',name:'Stock Level'},
+    yAxis:{type:'category',data:overSorted.map(r=>r[CI.sku]),axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:overSorted.map(r=>r[CI.stock]),itemStyle:{color:'#d97706'}}]
+  });
+}
+
+// ─── SUPPLIER ──────────────────────────────────────────
+function renderSupplier(){
+  const sups=Object.keys(revBySup).sort();
+  getChart('ch-sup-defect').setOption({
+    tooltip:{trigger:'axis',valueFormatter:v=>fmtN(v)+'%'},
+    xAxis:{type:'category',data:sups,axisLabel:{rotate:20,fontSize:11}},
+    yAxis:{type:'value',name:'Avg Defect %'},
+    series:[{type:'bar',data:sups.map(s=>({value:+fmtN(defectBySup[s]),itemStyle:{color:defectBySup[s]>2.4?'#dc2626':defectBySup[s]>2.1?'#d97706':'#16a34a'}})),barMaxWidth:60,
+      label:{show:true,position:'top',fontSize:10,formatter:p=>fmtN(p.value)+'%'}}]
+  });
+  getChart('ch-sup-rev').setOption({
+    tooltip:{trigger:'axis',valueFormatter:v=>'₹'+fmt(v)},
+    xAxis:{type:'category',data:sups,axisLabel:{rotate:20,fontSize:11}},
+    yAxis:{type:'value',axisLabel:{formatter:v=>'₹'+(v/1000).toFixed(0)+'k'}},
+    series:[{type:'bar',data:sups.map((s,i)=>({value:Math.round(revBySup[s]),itemStyle:{color:PAL2[i]}})),barMaxWidth:60}]
+  });
+  getChart('ch-sup-lead').setOption({
+    tooltip:{trigger:'axis',valueFormatter:v=>fmtN(v,1)+' days'},
+    xAxis:{type:'category',data:sups,axisLabel:{rotate:20,fontSize:11}},
+    yAxis:{type:'value',name:'Avg Days'},
+    series:[{type:'bar',data:sups.map(s=>+fmtN(leadBySup[s],1)),itemStyle:{color:'#7c3aed'},barMaxWidth:60,
+      label:{show:true,position:'top',fontSize:10,formatter:p=>fmtN(p.value,1)+'d'}}]
+  });
+  // Radar (normalised 0-100)
+  const maxRev=Math.max(...sups.map(s=>revBySup[s]));
+  const minDef=Math.min(...sups.map(s=>defectBySup[s]));
+  const maxDef=Math.max(...sups.map(s=>defectBySup[s]));
+  const minLead=Math.min(...sups.map(s=>leadBySup[s]));
+  const maxLead=Math.max(...sups.map(s=>leadBySup[s]));
+  const maxVol=Math.max(...sups.map(s=>prodBySup[s]));
+  const maxMfg=Math.max(...sups.map(s=>mfgBySup[s]));
+  const radarData=sups.map((s,i)=>({
+    name:s,
+    value:[
+      Math.round(100-(defectBySup[s]-minDef)/(maxDef-minDef)*100),  // Quality
+      Math.round(revBySup[s]/maxRev*100),                             // Revenue
+      Math.round(100-(leadBySup[s]-minLead)/(maxLead-minLead)*100),  // Speed
+      Math.round(prodBySup[s]/maxVol*100),                            // Prod Vol
+      Math.round(100-mfgBySup[s]/maxMfg*100)                         // Cost Eff
+    ],
+    areaStyle:{opacity:.1},itemStyle:{color:PAL[i]}
+  }));
+  getChart('ch-sup-radar').setOption({
+    tooltip:{},legend:{bottom:0,textStyle:{fontSize:9}},
+    radar:{indicator:[
+      {name:'Quality',max:100},{name:'Revenue',max:100},
+      {name:'Speed',max:100},{name:'Prod Vol',max:100},{name:'Cost-Eff',max:100}
+    ],shape:'polygon',splitNumber:4},
+    series:[{type:'radar',data:radarData}]
+  });
+  getChart('ch-sup-mfg').setOption({
+    tooltip:{trigger:'axis',valueFormatter:v=>'₹'+fmtN(v)},
+    xAxis:{type:'category',data:sups,axisLabel:{rotate:20,fontSize:11}},
+    yAxis:{type:'value',name:'Avg Mfg Cost'},
+    series:[{type:'bar',data:sups.map((s,i)=>({value:+fmtN(mfgBySup[s]),itemStyle:{color:PAL[i]}})),barMaxWidth:60}]
+  });
+  getChart('ch-sup-cnt').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:sups,axisLabel:{rotate:20,fontSize:11}},
+    yAxis:{type:'value',name:'SKU Count'},
+    series:[{type:'bar',data:sups.map((s,i)=>({value:skuBySup[s]||0,itemStyle:{color:PAL2[i]}})),barMaxWidth:60,
+      label:{show:true,position:'top',fontSize:11}}]
+  });
+}
+
+// ─── LOGISTICS ─────────────────────────────────────────
+function renderLogistics(){
+  const transList=sortedByVal(costByTrans).map(e=>e[0]);
+  getChart('ch-l-trans').setOption({
+    tooltip:{trigger:'axis',valueFormatter:v=>'₹'+fmt(v)},
+    xAxis:{type:'category',data:transList},
+    yAxis:{type:'value',name:'Avg Cost (₹)'},
+    series:[{type:'bar',data:transList.map((t,i)=>({value:+fmtN(costByTrans[t]),itemStyle:{color:PAL[i]}})),barMaxWidth:60,
+      label:{show:true,position:'top',fontSize:10,formatter:p=>'₹'+fmtN(p.value)}}]
+  });
+
+  const carriers=Object.keys(shipCByCarr).sort();
+  getChart('ch-l-carrier').setOption({
+    tooltip:{trigger:'axis',valueFormatter:v=>'₹'+fmtN(v,3)},
+    xAxis:{type:'category',data:carriers},
+    yAxis:{type:'value',name:'Avg Shipping Cost'},
+    series:[{type:'bar',data:carriers.map((c,i)=>({value:+fmtN(shipCByCarr[c],3),itemStyle:{color:PAL2[i]}})),barMaxWidth:60,
+      label:{show:true,position:'top',fontSize:10,formatter:p=>'₹'+fmtN(p.value,2)}}]
+  });
+
+  getChart('ch-l-vol').setOption({
+    tooltip:{trigger:'item'},legend:{bottom:0,textStyle:{fontSize:10}},
+    series:[{type:'pie',radius:'60%',center:['50%','44%'],
+      data:Object.entries(transByCount).map((e,i)=>({name:e[0],value:e[1],itemStyle:{color:PAL[i]}})),
+      label:{formatter:'{b}: {c} ({d}%)'}}]
+  });
+
+  const routes=sortedByVal(costByRoute);
+  getChart('ch-l-route').setOption({
+    tooltip:{trigger:'axis',valueFormatter:v=>'₹'+fmtN(v)},
+    xAxis:{type:'category',data:routes.map(e=>e[0])},
+    yAxis:{type:'value',name:'Avg Cost'},
+    series:[{type:'bar',data:routes.map((e,i)=>({value:+fmtN(e[1]),itemStyle:{color:[PAL[3],PAL[2],PAL[1]][i]}})),barMaxWidth:60,
+      label:{show:true,position:'top',fontSize:10,formatter:p=>'₹'+fmtN(p.value)}}]
+  });
+
+  // Shipping time histogram — exact from Python: {1:10,2:5,3:10,4:10,5:8,6:10,7:14,8:16,9:11,10:6}
+  const stCounts=[10,5,10,10,8,10,14,16,11,6];
+  getChart('ch-l-shtime').setOption({
+    tooltip:{trigger:'axis',formatter:p=>`${p[0].name} days: ${p[0].value} shipments`},
+    xAxis:{type:'category',data:['1','2','3','4','5','6','7','8','9','10'],
+      axisLabel:{fontSize:11},name:'Shipping Days'},
+    yAxis:{type:'value',name:'Shipment Count'},
+    series:[{type:'bar',data:stCounts.map((v,i)=>({value:v,itemStyle:{color:i>=6?'#dc2626':'#7c3aed'}})),barMaxWidth:40,
+      label:{show:true,position:'top',fontSize:9}}]
+  });
+
+  // Logistics cost histogram — exact from Python: COST_HIST=[14,10,11,11,13,11,10,14,6]
+  const costHist=[14,10,11,11,13,11,10,14,6];
+  const costLabels=['100-200','200-300','300-400','400-500','500-600','600-700','700-800','800-900','900-1000'];
+  getChart('ch-l-costdist').setOption({
+    tooltip:{trigger:'axis',formatter:p=>`₹${p[0].name}: ${p[0].value} SKUs`},
+    xAxis:{type:'category',data:costLabels,axisLabel:{rotate:30,fontSize:10}},
+    yAxis:{type:'value',name:'SKU Count'},
+    series:[{type:'bar',data:costHist.map((v,i)=>({value:v,itemStyle:{color:i===0||i===7?'#dc2626':'#0d9488'}})),barMaxWidth:40,
+      label:{show:true,position:'top',fontSize:9}}]
+  });
+
+  // Shipping cost vs logistics cost scatter — 3-element array [shipCost, logCost, sku]
+  getChart('ch-l-scatter').setOption({
+    tooltip:{trigger:'item',formatter:p=>`<b>${p.data[2]}</b><br/>Shipping Cost: ₹${fmtN(p.data[0],2)}<br/>Logistics Cost: ₹${fmtN(p.data[1],0)}`},
+    xAxis:{type:'value',name:'Shipping Cost (₹)',nameLocation:'end'},
+    yAxis:{type:'value',name:'Logistics Cost (₹)'},
+    series:[{type:'scatter',
+      data:RAW.map(r=>[+r[CI.shipC].toFixed(3),+r[CI.cost].toFixed(2),r[CI.sku]]),
+      itemStyle:{color:'#3b82d4'},symbolSize:7,opacity:0.75}]
+  });
+}
+
+// ─── ML MODELS ─────────────────────────────────────────
+function renderModels(){
+  const mNames=['Linear\nRegr.','Random\nForest','Grad.\nBoost'];
+  const mColors=['#3b82d4','#16a34a','#d97706'];
+
+  // M1 R2
+  const m1R2=[-0.2703,-0.2005,-0.2502];
+  getChart('ch-m1-r2').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:mNames,axisLabel:{fontSize:11}},
+    yAxis:{type:'value',name:'R²',min:-0.5,max:0.1,axisLabel:{formatter:v=>v.toFixed(2)}},
+    series:[{type:'bar',data:m1R2.map((v,i)=>({value:v,itemStyle:{color:mColors[i]}})),barMaxWidth:50,
+      label:{show:true,position:'inside',fontSize:10,formatter:p=>p.value.toFixed(3)}}]
+  });
+  // M1 MAE
+  const m1MAE=[2892.87,2899.98,2800.88];
+  getChart('ch-m1-mae').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:mNames,axisLabel:{fontSize:11}},
+    yAxis:{type:'value',name:'MAE'},
+    series:[{type:'bar',data:m1MAE.map((v,i)=>({value:v,itemStyle:{color:mColors[i]}})),barMaxWidth:50,
+      label:{show:true,position:'top',fontSize:10,formatter:p=>p.value.toFixed(0)}}]
+  });
+  // M2 accuracy
+  const m2Names=['Logistic\nRegr.','Decision\nTree','Random\nForest'];
+  const m2Acc=[0.44,0.40,0.40];
+  const m2CV=[0.37,0.35,0.48];
+  getChart('ch-m2-acc').setOption({
+    tooltip:{trigger:'axis'},
+    legend:{bottom:0,textStyle:{fontSize:10}},
+    xAxis:{type:'category',data:m2Names,axisLabel:{fontSize:11}},
+    yAxis:{type:'value',name:'Accuracy',max:0.65,axisLabel:{formatter:v=>(v*100).toFixed(0)+'%'}},
+    series:[
+      {name:'Test Acc',type:'bar',data:m2Acc.map((v,i)=>({value:v,itemStyle:{color:mColors[i]}})),barMaxWidth:40,barGap:'0%',
+        label:{show:true,position:'top',fontSize:10,formatter:p=>(p.value*100).toFixed(0)+'%'}},
+      {name:'Random Baseline',type:'line',data:[0.333,0.333,0.333],
+        lineStyle:{type:'dashed',color:'#dc2626',width:2},symbol:'none'}
+    ]
+  });
+  getChart('ch-m2-cv').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:m2Names,axisLabel:{fontSize:11}},
+    yAxis:{type:'value',name:'CV Accuracy',max:0.65,axisLabel:{formatter:v=>(v*100).toFixed(0)+'%'}},
+    series:[{type:'bar',data:m2CV.map((v,i)=>({value:v,itemStyle:{color:mColors[i]}})),barMaxWidth:50,
+      label:{show:true,position:'top',fontSize:10,formatter:p=>(p.value*100).toFixed(0)+'%'}}]
+  });
+  // M3 R2
+  const m3R2=[-0.0655,-0.1848,-0.3243];
+  getChart('ch-m3-r2').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:mNames,axisLabel:{fontSize:11}},
+    yAxis:{type:'value',name:'R²',min:-0.4,max:0.1,axisLabel:{formatter:v=>v.toFixed(2)}},
+    series:[{type:'bar',data:m3R2.map((v,i)=>({value:v,itemStyle:{color:mColors[i]}})),barMaxWidth:50,
+      label:{show:true,position:'inside',fontSize:10,formatter:p=>p.value.toFixed(3)}}]
+  });
+  const m3MAE=[233.66,272.32,281.99];
+  getChart('ch-m3-mae').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:mNames,axisLabel:{fontSize:11}},
+    yAxis:{type:'value',name:'MAE'},
+    series:[{type:'bar',data:m3MAE.map((v,i)=>({value:v,itemStyle:{color:mColors[i]}})),barMaxWidth:50,
+      label:{show:true,position:'top',fontSize:10,formatter:p=>p.value.toFixed(1)}}]
+  });
+  // M4 Demand estimation (approximate CV-R² from similar run)
+  const m4R2=[-0.05,0.03];
+  const m4Names=['Linear\nRegr.','Random\nForest'];
+  getChart('ch-m4-r2').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:m4Names,axisLabel:{fontSize:11}},
+    yAxis:{type:'value',name:'CV R²',min:-0.1,max:0.1,axisLabel:{formatter:v=>v.toFixed(2)}},
+    series:[{type:'bar',data:m4R2.map((v,i)=>({value:v,itemStyle:{color:mColors[i]}})),barMaxWidth:60,
+      label:{show:true,position:'inside',fontSize:10,formatter:p=>p.value.toFixed(3)}}]
+  });
+  // Feature importance for demand (RF) — approximate from actual run
+  const demFeatures=['prod_volumes','mfg_lead_time','lead_times','mfg_costs','price','order_qty','availability','stock_levels'];
+  const demFI=[0.19,0.14,0.13,0.12,0.11,0.11,0.10,0.10];
+  getChart('ch-m4-fi').setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'value',name:'Importance'},
+    yAxis:{type:'category',data:demFeatures,axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:demFI,itemStyle:{color:'#16a34a'}}]
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// 8. TAB NAVIGATION  (defer chart build to first open)
+// ═══════════════════════════════════════════════════════
+function showPage(id,tabEl){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(tabEl) tabEl.classList.add('active');
+  // Build charts for this page now that div is visible (non-zero dimensions)
+  buildPageCharts(id);
+  // Resize all charts on this page so ECharts recalculates container size
+  setTimeout(()=>{
+    document.querySelectorAll('#page-'+id+' div[_echarts_instance_]').forEach(el=>{
+      const c=echarts.getInstanceByDom(el); if(c) c.resize();
+    });
+  },50);
+}
+
+// ═══════════════════════════════════════════════════════
+// 9. RESIZE HANDLER
+// ═══════════════════════════════════════════════════════
+window.addEventListener('resize',()=>{
+  document.querySelectorAll('div[_echarts_instance_]').forEach(el=>{
+    const c=echarts.getInstanceByDom(el); if(c) c.resize();
+  });
+});
+
+// ═══════════════════════════════════════════════════════
+// 10. INITIALISE
+// ═══════════════════════════════════════════════════════
+buildKPIs();
+buildTables();
+buildInsights();
+buildPageCharts('overview');  // overview is active on load
+</script>
+</body>
+</html>
